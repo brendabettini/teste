@@ -56,19 +56,20 @@ function last(name,list){for(const l of list)if(l.ex[name])return{date:l.date,se
 function compare(sets,p){if(!p)return'<small>Primeiro registro: esta é sua base.</small>';const a=sum(sets),b=sum(p.sets);return`<small>Comparado com ${br(p.date)}:</small><br>${diff(a.r,b.r,'reps')}<br>${diff(a.k,b.k,'kg na maior carga')}${a.n!=b.n?`<br><small>Séries: ${a.n} agora, ${b.n} antes</small>`:''}`}
 function render(){
 if(!ready)return;
-document.querySelectorAll('[data-p]').forEach(b=>b.className=b.dataset.p==page?'on':'');
-$('#tabs').innerHTML=W.map((w,i)=>`<button data-d="${i}" class="${!hist&&i==day?'on':''}">${w[0]}</button>`).join('')+`<button data-h class="${hist?'on':''}">Histórico</button>`;
+document.querySelectorAll('[data-p]').forEach(b=>b.className=b.dataset.p==(hist?'hist':page||'treino')?'on':'');
+$('#tabs').hidden=hist||!!page;
+$('#tabs').innerHTML=W.map((w,i)=>`<button data-d="${i}" class="${!hist&&i==day?'on':''}">${w[0]}</button>`).join('');
 if(page){document.querySelectorAll('#tabs button').forEach(b=>b.className='');page=='graf'?graficos():editor();return}
 if(hist){const all=Object.values(logs).sort((a,b)=>b.date.localeCompare(a.date));
 $('#view').innerHTML='<section><button id="exp">Baixar backup</button><p><label>Restaurar backup: <input type="file" id="imp" accept=".json"></label></p></section>'+(all.map(l=>`<section><h2>${br(l.date)}: ${esc(W[l.day][1])}</h2>${Object.entries(l.ex).map(([n,s])=>`<p><b>${esc(n)}</b><br>${s.map(x=>`${esc(x.k||0)} kg × ${esc(x.r)}`).join(', ')}<br>${compare(s,last(n,prev(l.day,l.date)))}</p>`).join('')}</section>`).join('')||'<section>Nenhum treino salvo ainda. Escolha um dia, anote as séries e toque em Salvar treino.</section>');return}
 const cur=drafts[key()]||logs[key()]?.ex||{},before=prev(day,date);
 $('#view').innerHTML=`<h2>${esc(W[day][1])}</h2><label>Data do treino <input type="date" id="dt" value="${date}"></label>`+W[day][2].split('|').map(e=>{const[n,q,r]=e.split(':'),p=last(n,before),s=cur[n]||[],done=logs[key()]?.ex[n];
-return`<section data-n="${esc(n)}"><h2>${esc(n)}</h2><small>${esc(q)} séries de ${esc(r)}</small>${info(n)}${Array.from({length:+q},(_,i)=>`<div class="s"><small>Série ${i+1}</small><input inputmode="decimal" aria-label="Carga em kg" placeholder="${p?.sets[i]?esc(p.sets[i].k||0):''} kg" value="${esc(s[i]?.k??'')}"><input inputmode="numeric" aria-label="Repetições" placeholder="${p?.sets[i]?esc(p.sets[i].r):''} reps" value="${esc(s[i]?.r??'')}"></div>`).join('')}<p>${done?compare(done,p):p?`<small>Última vez (${br(p.date)}): ${sum(p.sets).r} reps no total, até ${sum(p.sets).k} kg</small>`:''}</p></section>`}).join('')+`<button id="save">Salvar treino</button><p id="msg" role="status">${msg}</p>`}
+return`<section data-n="${esc(n)}"><h2>${esc(n)}</h2><small>${esc(q)} séries de ${esc(r)}</small>${info(n)}<div class="h"><span></span><span>Carga (kg)</span><span>Repetições</span></div>${Array.from({length:+q},(_,i)=>`<div class="s"><small>Série ${i+1}</small><input inputmode="decimal" aria-label="Carga em kg" placeholder="${p?.sets[i]?esc(p.sets[i].k||0):''} kg" value="${esc(s[i]?.k??'')}"><input inputmode="numeric" aria-label="Repetições" placeholder="${p?.sets[i]?esc(p.sets[i].r):''} reps" value="${esc(s[i]?.r??'')}"></div>`).join('')}<p>${done?compare(done,p):p?`<small>Última vez (${br(p.date)}): ${sum(p.sets).r} reps no total, até ${sum(p.sets).k} kg</small>`:''}</p></section>`}).join('')+`<button id="save">Salvar treino</button><p id="msg" role="status">${msg}</p>`}
 function collect(){const o={};document.querySelectorAll('section[data-n]').forEach(s=>{const a=[...s.querySelectorAll('.s')].map(r=>{const[k,p]=r.querySelectorAll('input');return{k:k.value.trim().replace(',','.'),r:p.value.trim()}});if(a.some(x=>x.k||x.r))o[s.dataset.n]=a});return o}
 document.addEventListener('input',e=>{if(e.target.closest('section[data-n] .s')){drafts[key()]=collect();msg='';$('#msg').textContent=''}});
 document.addEventListener('change',e=>{if(e.target.id=='dt'){date=e.target.value||today();msg='';render()}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-if(b.dataset.p){page=b.dataset.p;hist=false;ed=null;render();return}
+if(b.dataset.p){const v=b.dataset.p;hist=v=='hist';page=v=='graf'||v=='plano'?v:'';ed=null;msg='';render();scrollTo(0,0);return}
 if('d'in b.dataset||'h'in b.dataset)page='';
 if('d'in b.dataset){day=+b.dataset.d;hist=false;msg='';render()}
 else if('h'in b.dataset){hist=true;render()}
@@ -124,8 +125,8 @@ if(!error){W=dias;drafts={}}
 $('#msg').textContent=error?'Não foi possível salvar. Verifique a internet.':'Treino salvo.'}});
 
 // Gráficos
-function graf(t,pts){if(!pts.length)return'';const m=Math.max(1,...pts.map(p=>p[1])),w=320/pts.length;
-return`<section><h2>${t}</h2><svg viewBox="0 0 320 150" width="100%" role="img" aria-label="${t}">${pts.map((p,i)=>{const a=p[1]/m*105;return`<rect x="${i*w+w*.15}" y="${125-a}" width="${w*.7}" height="${a}" fill="var(--ac)"/><text x="${i*w+w/2}" y="${119-a}" font-size="10" text-anchor="middle" fill="var(--tx)">${p[1]}</text><text x="${i*w+w/2}" y="140" font-size="9" text-anchor="middle" fill="var(--mu)">${p[0]}</text>`}).join('')}</svg></section>`}
+function graf(t,pts){if(!pts.length)return'';const m=Math.max(1,...pts.map(p=>p[1])),w=320/Math.max(pts.length,6);
+return`<section><h2>${t}</h2><svg viewBox="0 0 320 150" width="100%" role="img" aria-label="${t}">${pts.map((p,i)=>{const a=p[1]/m*105;return`<rect x="${i*w+w*.15}" y="${125-a}" width="${w*.7}" height="${a}" rx="6" fill="var(--ac)"/><text x="${i*w+w/2}" y="${119-a}" font-size="10" text-anchor="middle" fill="var(--tx)">${p[1]}</text><text x="${i*w+w/2}" y="140" font-size="9" text-anchor="middle" fill="var(--mu)">${p[0]}</text>`}).join('')}</svg></section>`}
 const curto=d=>d.slice(8)+'/'+d.slice(5,7);
 function graficos(){const all=Object.values(logs).sort((a,b)=>a.date.localeCompare(b.date)),datas=new Set(all.map(l=>l.date));
 const seg=new Date(today()+'T12:00Z');seg.setUTCDate(seg.getUTCDate()-(seg.getUTCDay()+6)%7);
