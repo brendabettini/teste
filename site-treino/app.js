@@ -1,3 +1,4 @@
+let nome='';
 let page='',ed=null,edDay=0,gx='';
 const sb=window.supabase.createClient('https://bvrbxpifickxhtngqwfv.supabase.co','sb_publishable_Hom21Cy1NdesTeXy_ILK7g_ZOKcpacH');
 const row=l=>({data:l.date,dia:l.day,ex:l.ex});
@@ -61,7 +62,9 @@ $('#tabs').hidden=hist||!!page;
 $('#tabs').innerHTML=W.map((w,i)=>`<button data-d="${i}" class="${!hist&&i==day?'on':''}">${w[0]}</button>`).join('');
 if(page){document.querySelectorAll('#tabs button').forEach(b=>b.className='');page=='graf'?graficos():editor();return}
 if(hist){const all=Object.values(logs).sort((a,b)=>b.date.localeCompare(a.date));
-$('#view').innerHTML='<section><button id="exp">Baixar backup</button><p><label>Restaurar backup: <input type="file" id="imp" accept=".json"></label></p></section>'+(all.map(l=>`<section><h2>${br(l.date)}: ${esc(W[l.day][1])}</h2>${Object.entries(l.ex).map(([n,s])=>`<p><b>${esc(n)}</b><br>${s.map(x=>`${esc(x.k||0)} kg × ${esc(x.r)}`).join(', ')}<br>${compare(s,last(n,prev(l.day,l.date)))}</p>`).join('')}</section>`).join('')||'<section>Nenhum treino salvo ainda. Escolha um dia, anote as séries e toque em Salvar treino.</section>');return}
+$('#view').innerHTML=(all.map((l,i)=>{const ex=Object.entries(l.ex),n=ex.reduce((t,x)=>t+x[1].length,0),sem=new Date(l.date+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'});
+return`<details class="dia" ${i?'':'open'}><summary><h2>${esc(W[l.day][1])}</h2><small>${sem}, ${br(l.date)}. Exercícios: ${ex.length}, séries: ${n}</small></summary>${ex.map(([nome,s])=>{const p=last(nome,prev(l.day,l.date));
+return`<div class="ex"><b>${esc(nome)}</b><ul>${s.map(x=>`<li><strong>${esc(x.k||0)} kg</strong><span>${esc(x.r)} reps</span></li>`).join('')}</ul>${p?`<div>${compare(s,p)}</div>`:''}</div>`}).join('')}</details>`}).join('')||'<section>Nenhum treino salvo ainda. Escolha um dia, anote as séries e toque em Salvar treino.</section>')+'<section><h2>Backup</h2><p><button id="exp">Baixar backup</button></p><label>Restaurar backup<br><input type="file" id="imp" accept=".json"></label></section>';return}
 const cur=drafts[key()]||logs[key()]?.ex||{},before=prev(day,date);
 $('#view').innerHTML=`<h2>${esc(W[day][1])}</h2><label>Data do treino <input type="date" id="dt" value="${date}"></label>`+W[day][2].split('|').map(e=>{const[n,q,r]=e.split(':'),p=last(n,before),s=cur[n]||[],done=logs[key()]?.ex[n];
 return`<section data-n="${esc(n)}"><h2>${esc(n)}</h2><small>${esc(q)} séries de ${esc(r)}</small>${info(n)}<div class="h"><span></span><span>Carga (kg)</span><span>Repetições</span></div>${Array.from({length:+q},(_,i)=>`<div class="s"><small>Série ${i+1}</small><input inputmode="decimal" aria-label="Carga em kg" placeholder="${p?.sets[i]?esc(p.sets[i].k||0):''} kg" value="${esc(s[i]?.k??'')}"><input inputmode="numeric" aria-label="Repetições" placeholder="${p?.sets[i]?esc(p.sets[i].r):''} reps" value="${esc(s[i]?.r??'')}"></div>`).join('')}<p>${done?compare(done,p):p?`<small>Última vez (${br(p.date)}): ${sum(p.sets).r} reps no total, até ${sum(p.sets).k} kg</small>`:''}</p></section>`}).join('')+`<button id="save">Salvar treino</button><p id="msg" role="status">${msg}</p>`}
@@ -79,7 +82,7 @@ const k=key(),doc={date,day,ex};b.disabled=true;
 try{await put([doc]);
 logs[k]=doc;delete drafts[k];msg='Treino salvo.';render()}
 catch(err){b.disabled=false;$('#msg').textContent='Não foi possível salvar. Verifique a internet e tente de novo.'}}});
-function login(){$('#out').hidden=$('#mais').hidden=true;page='';ed=null;W=PADRAO;ready=false;logs={};drafts={};$('#tabs').innerHTML='';$('#st').textContent='Entre para ver seus treinos.';
+function login(){$('h1').textContent='Meu Treino';nome='';$('#out').hidden=$('#mais').hidden=true;page='';ed=null;W=PADRAO;ready=false;logs={};drafts={};$('#tabs').innerHTML='';$('#st').textContent='Entre para ver seus treinos.';
 $('#view').innerHTML='<section><form id="login"><p><label>E-mail<br><input id="em" type="email" autocomplete="username" required></label></p><p><label>Senha<br><input id="pw" type="password" autocomplete="current-password" required></label></p><button id="save">Entrar</button></form></section>'}
 async function load(){$('#view').innerHTML='';$('#st').textContent='Carregando seu histórico…';const all={};
 for(let i=0;;i+=500){const{data,error}=await sb.from('treinos').select('data,dia,ex').order('data').order('dia').range(i,i+499);
@@ -87,7 +90,8 @@ if(error){$('#st').textContent='Não foi possível carregar. Verifique a interne
 data.forEach(x=>all[x.data+'_'+x.dia]={date:x.data,day:x.dia,ex:x.ex});if(data.length<500)break}
 const p=await sb.from('planos').select('dias').maybeSingle();
 if(p.error){$('#st').textContent='Não foi possível carregar seu treino. Confira a internet e se a tabela planos foi criada.';return}
-W=p.data?p.data.dias:PADRAO;logs=all;ready=true;$('#out').hidden=$('#mais').hidden=false;$('#st').textContent='Histórico salvo na nuvem.';render()}
+W=p.data?p.data.dias:PADRAO;logs=all;ready=true;
+const u=(await sb.auth.getSession()).data.session.user;nome=u.user_metadata.nome||u.email.split(/[@._]/)[0].replace(/^./,x=>x.toUpperCase());saudar();$('#out').hidden=$('#mais').hidden=false;$('#st').textContent='Histórico salvo na nuvem.';render()}
 document.addEventListener('submit',async e=>{e.preventDefault();$('#st').textContent='Entrando…';
 const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
 if(error)$('#st').textContent='Não foi possível entrar. Confira e-mail, senha e internet.';else load()});
@@ -108,7 +112,7 @@ catch(err){$('#st').textContent='Não foi possível restaurar. Escolha um arquiv
 // Meu treino: cada usuário tem o seu, salvo na tabela planos
 function editor(){ed=ed||W.map(w=>({nome:w[0],titulo:w[1],ex:w[2].split('|').filter(Boolean).map(e=>e.split(':'))}));
 const d=ed[edDay];
-$('#view').innerHTML=`<h2>Meu treino</h2><label>Dia <select id="ed">${ed.map((x,i)=>`<option value="${i}" ${i==edDay?'selected':''}>${x.nome}</option>`).join('')}</select></label>
+$('#view').innerHTML=`<section><label>Seu nome<br><input id="nome" maxlength="30" value="${esc(nome)}"></label> <button id="sn">Salvar nome</button><p id="nm" role="status"></p></section><h2>Meu treino</h2><label>Dia <select id="ed">${ed.map((x,i)=>`<option value="${i}" ${i==edDay?'selected':''}>${x.nome}</option>`).join('')}</select></label>
 <p><label>Nome do treino<br><input id="tt" value="${esc(d.titulo)}"></label></p>`+d.ex.map((e,i)=>`<section class="x"><input aria-label="Exercício" placeholder="Exercício" value="${esc(e[0])}"><div class="s"><input type="number" min="1" max="10" aria-label="Séries" placeholder="Sér." value="${esc(e[1])}"><input aria-label="Repetições" placeholder="Reps, ex.: 10-12" value="${esc(e[2])}"><button data-rm="${i}">Remover</button></div></section>`).join('')+`<p><button id="add">Adicionar exercício</button></p><button id="sp" class="pri">Salvar meu treino</button><p id="msg" role="status"></p>`}
 function ler(){const d=ed[edDay];d.titulo=$('#tt').value;d.ex=[...document.querySelectorAll('.x')].map(s=>[...s.querySelectorAll('input')].map(i=>i.value.replace(/[:|]/g,' ').trim()))}
 document.addEventListener('input',e=>{if(page=='plano'&&(e.target.id=='tt'||e.target.closest('.x')))ler()});
@@ -134,3 +138,8 @@ const sem=Array.from({length:8},(_,i)=>{const a=new Date(seg);a.setUTCDate(a.get
 const nomes=[...new Set(all.flatMap(l=>Object.keys(l.ex)))].sort();if(!nomes.includes(gx))gx=nomes[0]||'';
 const hs=all.filter(l=>l.ex[gx]).slice(-8);
 $('#view').innerHTML=`<p>Dias treinados no total: <b>${datas.size}</b></p>`+graf('Dias por semana (últimas 8)',sem)+(gx?`<label>Exercício <select id="gx">${nomes.map(n=>`<option ${n==gx?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`+graf('Maior carga (kg)',hs.map(l=>[curto(l.date),sum(l.ex[gx]).k]))+graf('Repetições no total',hs.map(l=>[curto(l.date),sum(l.ex[gx]).r])):'<p>Salve um treino para ver sua evolução.</p>')}
+
+function saudar(){$('h1').textContent=nome?'Bom treino, '+nome+'!':'Bom treino!'}
+document.addEventListener('click',async e=>{if(e.target.id!='sn')return;const v=$('#nome').value.trim();
+const{error}=await sb.auth.updateUser({data:{nome:v}});if(!error){nome=v;saudar()}
+$('#nm').textContent=error?'Não foi possível salvar. Verifique a internet.':'Nome salvo.'});
