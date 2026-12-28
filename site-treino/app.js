@@ -42,7 +42,7 @@ const I={
 'Step-up (por perna)':'Banco baixo ou step|Pé inteiro sobre o banco. Suba empurrando com essa perna e desça devagar.',
 'Coice na polia (por perna)':'Polia baixa com tornozeleira|Tronco levemente inclinado e mãos apoiadas. Leve a perna para trás sem arquear a lombar.',
 'Panturrilha no leg press':'Máquina leg press|Ponta dos pés na borda de baixo, travas de segurança posicionadas. Empurre só com os tornozelos, sem destravar os joelhos.'};
-const info=n=>{const[a,t]=(I[n]||'Escolha na academia|Peça orientação ao professor.').split('|');return`<details><summary>Detalhes</summary><p><b>Aparelho:</b> ${a}</p><p><b>Como fazer:</b> ${t}</p><p><a href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('como fazer '+n.replace(/ \(.*\)/,'')+' musculação')}" target="_blank" rel="noopener noreferrer">Ver imagens do exercício</a></p></details>`};
+const info=n=>{const[a,t]=(I[n]||TODOS[n]||'Escolha na academia|Peça orientação ao professor.').split('|');return`<details><summary>Detalhes</summary><p><b>Aparelho:</b> ${a}</p><p><b>Como fazer:</b> ${t}</p><p><a href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('como fazer '+n.replace(/ \(.*\)/,'')+' musculação')}" target="_blank" rel="noopener noreferrer">Ver imagens do exercício</a></p></details>`};
 const PADRAO=W;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -113,7 +113,7 @@ catch(err){$('#st').textContent='Não foi possível restaurar. Escolha um arquiv
 function editor(){ed=ed||W.map(w=>({nome:w[0],titulo:w[1],ex:w[2].split('|').filter(Boolean).map(e=>e.split(':'))}));
 const d=ed[edDay];
 $('#view').innerHTML=`<section><label>Seu nome<br><input id="nome" maxlength="30" value="${esc(nome)}"></label> <button id="sn">Salvar nome</button><p id="nm" role="status"></p></section><h2>Meu treino</h2><label>Dia <select id="ed">${ed.map((x,i)=>`<option value="${i}" ${i==edDay?'selected':''}>${x.nome}</option>`).join('')}</select></label>
-<p><label>Nome do treino<br><input id="tt" value="${esc(d.titulo)}"></label></p>`+d.ex.map((e,i)=>`<section class="x"><input aria-label="Exercício" placeholder="Exercício" value="${esc(e[0])}"><div class="s"><input type="number" min="1" max="10" aria-label="Séries" placeholder="Sér." value="${esc(e[1])}"><input aria-label="Repetições" placeholder="Reps, ex.: 10-12" value="${esc(e[2])}"><button data-rm="${i}">Remover</button></div></section>`).join('')+`<p><button id="add">Adicionar exercício</button></p><button id="sp" class="pri">Salvar meu treino</button><p id="msg" role="status"></p>`}
+<p><label>Nome do treino<br><input id="tt" value="${esc(d.titulo)}"></label></p>`+d.ex.map((e,i)=>`<section class="x"><select class="pick" data-i="${i}" aria-label="Escolher da lista"><option value="">Escolher da lista…</option>${Object.entries(CAT).map(([g,l])=>`<optgroup label="${g}">${Object.keys(l).map(n=>`<option ${n==e[0]?'selected':''}>${n}</option>`).join('')}</optgroup>`).join('')}</select><input aria-label="Exercício" placeholder="Exercício" value="${esc(e[0])}"><div class="s"><input type="number" min="1" max="10" aria-label="Séries" placeholder="Sér." value="${esc(e[1])}"><input aria-label="Repetições" placeholder="Reps, ex.: 10-12" value="${esc(e[2])}"><button data-rm="${i}">Remover</button></div></section>`).join('')+`<p><button id="add">Adicionar exercício</button></p><button id="sp" class="pri">Salvar meu treino</button><p id="msg" role="status"></p>`}
 function ler(){const d=ed[edDay];d.titulo=$('#tt').value;d.ex=[...document.querySelectorAll('.x')].map(s=>[...s.querySelectorAll('input')].map(i=>i.value.replace(/[:|]/g,' ').trim()))}
 document.addEventListener('input',e=>{if(page=='plano'&&(e.target.id=='tt'||e.target.closest('.x')))ler()});
 document.addEventListener('change',e=>{if(e.target.id=='ed'){edDay=+e.target.value;editor()}if(e.target.id=='gx'){gx=e.target.value;graficos()}});
@@ -143,3 +143,5 @@ function saudar(){$('h1').textContent=nome?'Bom treino, '+nome+'!':'Bom treino!'
 document.addEventListener('click',async e=>{if(e.target.id!='sn')return;const v=$('#nome').value.trim();
 const{error}=await sb.auth.updateUser({data:{nome:v}});if(!error){nome=v;saudar()}
 $('#nm').textContent=error?'Não foi possível salvar. Verifique a internet.':'Nome salvo.'});
+
+document.addEventListener('change',e=>{if(e.target.className=='pick'&&e.target.value){ed[edDay].ex[+e.target.dataset.i][0]=e.target.value;editor()}});
